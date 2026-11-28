@@ -2,6 +2,8 @@
 SETUP_TOKEN=เปลี่ยนเป็นรหัสลับยาวๆ
 LINE_CHANNEL_ACCESS_TOKEN=
 LINE_CHANNEL_SECRET=
+LINE_LOGIN_CHANNEL_ID=
+LINE_LIFF_ID=
 OMISE_SECRET_KEY=
 
 # Optional AI concierge (server-side credentials; do not commit actual keys)

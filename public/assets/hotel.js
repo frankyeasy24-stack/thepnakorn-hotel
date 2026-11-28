@@ -447,7 +447,7 @@ function bookingsTab(P,live,items){
    <button class="btn btn-gold btn-sm" id="addBk">+ เพิ่มการจอง (โทร / Walk-in)</button>
    ${downloads?`<button class="btn btn-plain btn-sm" id="csv">ส่งออก CSV</button>`:""}</div>
    ${list.length?`<div class="tbl-wrap"><table><tr><th>อ้างอิง</th><th>ลูกค้า</th><th>รายละเอียด</th><th>ยอด (บาท)</th><th>สถานะ</th></tr>
-   ${list.map(i=>`<tr><td class="num">${esc(i.id)}<small>${i.source==="staff"?"พนักงานบันทึก · ":""}${new Date(i.createdAt).toLocaleString("th-TH",{dateStyle:"short",timeStyle:"short"})}</small></td>
+   ${list.map(i=>`<tr><td class="num">${esc(i.id)}<small>${i.source==="staff"?"พนักงานบันทึก · ":i.source==="line"?"LINE · ":""}${new Date(i.createdAt).toLocaleString("th-TH",{dateStyle:"short",timeStyle:"short"})}</small></td>
      <td>${esc(i.name)}<small>${esc(i.phone)}${i.email?" · "+esc(i.email):""}</small></td>
      <td>${i.type==="inquiry"?`<span class="chip c-warn">${esc(i.kind||"ห้องประชุม")}</span> ${esc(i.guests)} คน · ${thDate(i.checkin)}`:`${esc(i.roomName)} × ${esc(i.qty||1)}<small>${thDate(i.checkin)} → ${thDate(i.checkout)} · ${i.nights} คืน · ${esc(i.guests)} คน</small>`}${i.note?`<small>“${esc(i.note)}”</small>`:""}</td>
      <td class="num">${i.total?baht(i.total):"–"}</td>

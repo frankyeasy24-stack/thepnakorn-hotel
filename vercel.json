@@ -7,7 +7,9 @@
   "functions": { "api/main.js": { "maxDuration": 30 } },
   "rewrites": [
     { "source": "/api/:__route*", "destination": "/api/main?__p=:__route*" },
-    { "source": "/_blob/:id", "destination": "/api/main?__blob=:id" }
+    { "source": "/_blob/:id", "destination": "/api/main?__blob=:id" },
+    { "source": "/line", "destination": "/line/index.html" },
+    { "source": "/line/:path*", "destination": "/line/index.html" }
   ],
   "headers": [
     { "source": "/seed-images/(.*)", "headers": [{ "key": "cache-control", "value": "public, max-age=31536000, immutable" }] }

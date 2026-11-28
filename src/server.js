@@ -100,10 +100,12 @@ async function allInboxItems(env) {
   const { results } = await env.DB.prepare("SELECT path,data FROM docs WHERE parent='inbox'").all();
   return results.flatMap((r) => (JSON.parse(r.data).items || []).map((i) => ({ ...i, _doc: r.path })));
 }
-function bookedMap(items) {
+const isLockExpired = (i, now = Date.now()) =>
+  !!i && i.status === "waiting" && !!i.lockExpiresAt && Date.parse(i.lockExpiresAt) <= now && (!i.deposit || i.deposit.status !== "paid");
+function bookedMap(items, now = Date.now()) {
   const m = {};
   for (const i of items) {
-    if (i.type !== "booking" || !HOLD.includes(i.status) || !isDate(i.checkin) || !isDate(i.checkout)) continue;
+    if (i.type !== "booking" || !HOLD.includes(i.status) || isLockExpired(i, now) || !isDate(i.checkin) || !isDate(i.checkout)) continue;
     const n = nightsOf(i.checkin, i.checkout);
     if (n < 1 || n > 60) continue;
     for (let d = i.checkin; d < i.checkout; d = addDays(d, 1)) {
@@ -231,7 +233,11 @@ async function setItemFields(env, path, idx, fields) {
 // อัปเดตสถานะการชำระเงิน (เรียกจาก webhook หรือจากการเช็คสถานะ)
 async function applyCharge(env, charge) {
   const pay = await env.DB.prepare("SELECT * FROM payments WHERE charge_id=?").bind(charge.id).first();
-  if (!pay || pay.status === charge.status) return pay && pay.status;
+  if (!pay) return null;
+  if (String(charge.currency || "").toUpperCase() !== "THB") throw new Error("Currency mismatch");
+  if (Number(charge.amount) !== Number(pay.amount)) throw new Error("Amount mismatch");
+  if (charge.metadata && charge.metadata.booking_id && charge.metadata.booking_id !== pay.booking_id) throw new Error("Booking reference mismatch");
+  if (pay.status === charge.status) return pay.status;
   await env.DB.prepare("UPDATE payments SET status=?, updated_at=? WHERE charge_id=?").bind(charge.status, nowIso(), charge.id).run();
   const row = await findItem(env, pay.booking_id);
   if (row) {
