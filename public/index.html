@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <style>
-/* Layout: minimal white page, wine-red accent used sparingly, hairline rules instead of boxes; admin shares the tokens. */
+/* Light theme only. Layout: minimal white page, wine-red accent used sparingly, hairline rules instead of boxes; admin shares the tokens. */
 :root{
   --bg:#ffffff; --surface:#ffffff; --surface-2:#f7f3f4; --ink:#1d1517; --muted:#6f6468; --line:#ebe4e6;
   --band:#ffffff; --tint:#f3ecee; --band-ink:#1d1517; --band-muted:#6f6468;
@@ -27,16 +27,8 @@
   --f-mono:"IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
   --r:4px;
 }
-@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
-  --bg:#141012; --surface:#1b1619; --surface-2:#231c20; --ink:#f2ebed; --muted:#a8999e; --line:#32292d;
-  --band:#141012; --tint:#2a2025; --band-ink:#f2ebed; --band-muted:#a8999e;
-  --accent:#b0435d; --accent-ink:#e38ea2; --jade:#5db79f; --warn:#e39d58; --danger:#e57373;
-  --chip-new:#2a2025; --chip-ok:#16362e; --chip-warn:#3d2c17; --chip-bad:#3d1d22; color-scheme:dark }}
-:root[data-theme="dark"]{
-  --bg:#141012; --surface:#1b1619; --surface-2:#231c20; --ink:#f2ebed; --muted:#a8999e; --line:#32292d;
-  --band:#141012; --tint:#2a2025; --band-ink:#f2ebed; --band-muted:#a8999e;
-  --accent:#b0435d; --accent-ink:#e38ea2; --jade:#5db79f; --warn:#e39d58; --danger:#e57373;
-  --chip-new:#2a2025; --chip-ok:#16362e; --chip-warn:#3d2c17; --chip-bad:#3d1d22; color-scheme:dark }
+/* ธีมสว่างเสมอ ไม่เปลี่ยนตามโหมดมืดของเครื่องผู้ชม */
+:root,:root[data-theme="dark"]{color-scheme:light}
 
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.65}
