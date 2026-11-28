@@ -1236,40 +1236,117 @@ async function setStatus(docId,itemId,status){
 }
 function roomsTab(P,live){
   const list=rooms(),ed=S.editRoom;
-  if(ed){const r=ed==="new"?{id:"",name:"",nameEn:"",price:1000,size:0,beds:"",maxGuests:2,units:0,desc:"",features:[],active:true,order:list.length+1,photo:""}:list.find(x=>x.id===ed);
+  if(ed){const r=ed==="new"?{id:"",name:"",nameEn:"",price:1000,size:0,beds:"",maxGuests:2,units:0,desc:"",features:[],active:true,order:list.length+1,photo:"",photos:[]}:list.find(x=>x.id===ed);
     if(!r){S.editRoom=null;return roomsTab(P,live)}
-    const ph=S.pendingPhoto.__room!==undefined?S.pendingPhoto.__room:r.photo;
+    const ph=S.pendingPhoto.__room!==undefined?S.pendingPhoto.__room:(r.photo||"");
+    const initGal=(r.photos||[]).filter(x=>/^[a-f0-9]{32}$/.test(x));
     P.innerHTML=`<div><h2>${ed==="new"?"เพิ่มประเภทห้อง":"แก้ไข "+esc(r.name)}</h2>${live}</div>
-     <form class="card grid-form" id="roomForm">
+     <form class="card grid-form" id="roomForm" novalidate>
       <label class="f">ชื่อห้อง (ไทย)<input id="rName" value="${esc(r.name)}" required></label>
       <label class="f">ชื่อห้อง (อังกฤษ)<input id="rNameEn" value="${esc(r.nameEn)}"></label>
-      <label class="f">ราคาต่อคืน (บาท)<input id="rPrice" type="number" min="0" value="${esc(r.price)}" required></label>
-      <label class="f">พักได้สูงสุด (คน)<input id="rMax" type="number" min="1" value="${esc(r.maxGuests)}"></label>
-      <label class="f">ขนาด (ตร.ม., 0 = ไม่แสดง)<input id="rSize" type="number" min="0" value="${esc(r.size)}"></label>
-      <label class="f">จำนวนห้องประเภทนี้<input id="rUnits" type="number" min="0" value="${esc(r.units)}"></label>
+      <label class="f">ราคาต่อคืน (บาท)<input id="rPrice" type="number" min="0" step="1" value="${esc(r.price??0)}" required></label>
+      <label class="f">พักได้สูงสุด (คน)<input id="rMax" type="number" min="1" step="1" value="${esc(r.maxGuests??2)}" required></label>
+      <label class="f">ขนาด (ตร.ม., 0 = ไม่แสดง)<input id="rSize" type="number" min="0" step="1" value="${esc(r.size??0)}"></label>
+      <label class="f">จำนวนห้องประเภทนี้ (0 = ไม่จำกัด)<input id="rUnits" type="number" min="0" step="1" value="${esc(r.units??0)}"></label>
       <label class="f full">เตียง<input id="rBeds" value="${esc(r.beds)}"></label>
       <label class="f full">คำอธิบาย<textarea id="rDesc">${esc(r.desc)}</textarea></label>
-      <label class="f full">รูปเพิ่มเติม (รหัสรูปคั่นด้วยจุลภาค)<input id="rGallery" value="${esc((r.photos||[]).join(", "))}"></label>
-      <label class="f full">จุดเด่น (คั่นด้วยจุลภาค)<input id="rFeat" value="${esc((r.features||[]).join(", "))}"></label>
-      <label class="f">ลำดับการแสดง<input id="rOrder" type="number" value="${esc(r.order)}"></label>
+      <label class="f full">รูปเพิ่มเติม (รหัสรูปคั่นด้วยจุลภาค สูงสุด 10 รูป)<input id="rGallery" value="${esc(initGal.join(", "))}"></label>
+      <div class="full" id="rGalPrev" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+      <label class="f full">จุดเด่นและสิ่งอำนวยความสะดวก (คั่นด้วยจุลภาค)<input id="rFeat" value="${esc((r.features||[]).join(", "))}"></label>
+      <label class="f">ลำดับการแสดง<input id="rOrder" type="number" min="0" step="1" value="${esc(r.order??0)}"></label>
       <label class="switch" style="align-self:end"><input type="checkbox" id="rActive" ${r.active!==false?"checked":""}>เปิดให้จองบนหน้าเว็บ</label>
       <div class="full" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div class="thumb" style="width:160px;height:100px;${ph?`background-image:url('${photoUrl(ph)}')`:""}"></div>
-       ${assets?`<label class="btn btn-plain btn-sm">อัปโหลดรูปห้อง<input type="file" id="rPhoto" accept="image/*" hidden></label><label class="btn btn-plain btn-sm">เพิ่มหลายรูป<input type="file" id="rPhotos" accept="image/*" multiple hidden></label>${ph?`<button type="button" class="btn btn-plain btn-sm" id="rNoPhoto">นำรูปออก</button>`:""}`:`<span class="note">การอัปโหลดรูปใช้ได้เฉพาะผู้แก้ไข</span>`}</div>
-      <div class="full toolbar"><button class="btn btn-gold" type="submit">บันทึก</button><button class="btn btn-plain" type="button" id="rCancel">ยกเลิก</button>
+       ${assets?`<label class="btn btn-plain btn-sm">อัปโหลดรูปห้องหลัก<input type="file" id="rPhoto" accept="image/*" hidden></label><label class="btn btn-plain btn-sm">เพิ่มรูปแกลเลอรี<input type="file" id="rPhotos" accept="image/*" multiple hidden></label>${ph?`<button type="button" class="btn btn-plain btn-sm" id="rNoPhoto">นำรูปหลักออก</button>`:""}`:`<span class="note">การอัปโหลดรูปใช้ได้เฉพาะผู้แก้ไข</span>`}</div>
+      <p class="err full" id="rErr" role="alert" hidden></p>
+      <div class="full toolbar"><button class="btn btn-gold" type="submit" id="rSaveBtn">บันทึก</button><button class="btn btn-plain" type="button" id="rCancel">ยกเลิก</button>
        ${ed!=="new"&&isOwner?`<span style="margin-left:auto"></span><button class="btn btn-plain btn-sm" type="button" id="rDel">ลบประเภทห้องนี้</button>`:""}</div>
      </form>`;
-    $("#rCancel").onclick=()=>{S.editRoom=null;delete S.pendingPhoto.__room;renderAdmin(true)};
-    const up=$("#rPhoto"); if(up)up.onchange=async e=>{const file=e.target.files[0]; if(!file)return; toast("กำลังอัปโหลด…");
-      try{const a=await assets.upload(file);S.pendingPhoto.__room=a.id;keepRoomForm();toast("อัปโหลดรูปแล้ว กดบันทึกเพื่อใช้รูปนี้")}catch(err){toast("อัปโหลดไม่สำเร็จ: "+(err.message||err.code||""))}};
-    const multi=$("#rPhotos");if(multi)multi.onchange=async e=>{const ids= $("#rGallery").value.split(",").map(x=>x.trim()).filter(Boolean);try{for(const file of Array.from(e.target.files).slice(0,10-ids.length)){const a=await assets.upload(file);ids.push(a.id)}$("#rGallery").value=ids.join(", ");S.formDirty=true;toast("เพิ่มรูปแล้ว กดบันทึก") }catch(er){toast(er.message||"อัปโหลดไม่สำเร็จ")}};
-    const np=$("#rNoPhoto"); if(np)np.onclick=()=>{S.pendingPhoto.__room="";keepRoomForm()};
-    const del=$("#rDel"); if(del)del.onclick=async()=>{ if(del.dataset.armed){await db.doc("rooms/"+r.id).delete();logAct("ลบประเภทห้อง "+r.name);S.editRoom=null;toast("ลบแล้ว");renderAdmin(true)}else{del.dataset.armed=1;del.textContent="กดอีกครั้งเพื่อยืนยันการลบ";del.className="btn btn-danger btn-sm"}};
+    const parseGalleryIds=v=>[...new Set(String(v||"").split(",").map(x=>x.trim()).filter(x=>/^[a-f0-9]{32}$/.test(x)))].slice(0,10);
+    const renderGalPrev=()=>{
+      const ids=parseGalleryIds($("#rGallery").value), box=$("#rGalPrev");
+      if(!box)return;
+      box.innerHTML=ids.map((gid,i)=>`<div style="position:relative;width:88px;height:58px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:var(--tint) center/cover;background-image:url('${photoUrl(gid)}')"><button type="button" data-rm-gal="${i}" aria-label="ลบรูปที่ ${i+1}" style="position:absolute;top:2px;right:2px;width:22px;height:22px;border:0;border-radius:50%;background:rgba(20,14,17,.78);color:#fff;font-size:13px;line-height:1;cursor:pointer">×</button></div>`).join("");
+      box.querySelectorAll("[data-rm-gal]").forEach(btn=>btn.onclick=()=>{const arr=parseGalleryIds($("#rGallery").value).filter((_,idx)=>idx!==+btn.dataset.rmGal);$("#rGallery").value=arr.join(", ");S.formDirty=true;renderGalPrev()});
+    };
+    renderGalPrev();
+    $("#roomForm").oninput=()=>{S.formDirty=true;if($("#rErr"))$("#rErr").hidden=true};
+    $("#rGallery").addEventListener("input",renderGalPrev);
+    $("#rCancel").onclick=()=>{S.editRoom=null;S.formDirty=false;delete S.pendingPhoto.__room;renderAdmin(true)};
+    const up=$("#rPhoto"); if(up)up.onchange=async e=>{const file=e.target.files[0]; e.target.value=""; if(!file)return; toast("กำลังอัปโหลดรูปหลัก…");
+      try{const a=await assets.upload(file);S.pendingPhoto.__room=a.id;S.formDirty=true;keepRoomForm();toast("อัปโหลดรูปหลักแล้ว กดบันทึกเพื่อยืนยัน")}catch(err){const m=err?.message||err?.code||"ไม่สามารถอัปโหลดได้";if($("#rErr")){$("#rErr").textContent="อัปโหลดรูปหลักไม่สำเร็จ: "+m;$("#rErr").hidden=false}toast("อัปโหลดไม่สำเร็จ: "+m)}};
+    const multi=$("#rPhotos");if(multi)multi.onchange=async e=>{const files=Array.from(e.target.files||[]); e.target.value=""; if(!files.length)return;
+      const ids=parseGalleryIds($("#rGallery").value); const roomLeft=10-ids.length;
+      if(roomLeft<=0){toast("รูปแกลเลอรีครบ 10 รูปแล้ว");return}
+      toast("กำลังอัปโหลดรูปแกลเลอรี…");
+      try{for(const file of files.slice(0,roomLeft)){const a=await assets.upload(file);if(/^[a-f0-9]{32}$/.test(a.id)&&!ids.includes(a.id))ids.push(a.id)}$("#rGallery").value=ids.join(", ");S.formDirty=true;renderGalPrev();toast("เพิ่มรูปแกลเลอรีแล้ว กดบันทึกเพื่อยืนยัน")}catch(er){const m=er?.message||"อัปโหลดไม่สำเร็จ";if($("#rErr")){$("#rErr").textContent="อัปโหลดรูปเพิ่มเติมไม่สำเร็จ: "+m;$("#rErr").hidden=false}toast("อัปโหลดไม่สำเร็จ: "+m)}};
+    const np=$("#rNoPhoto"); if(np)np.onclick=()=>{S.pendingPhoto.__room="";S.formDirty=true;keepRoomForm()};
+    const del=$("#rDel"); if(del)del.onclick=async()=>{ if(del.dataset.armed){del.disabled=true;try{await db.doc("rooms/"+r.id).delete();if(Array.isArray(S.roomsDb))S.roomsDb=S.roomsDb.filter(x=>x.id!==r.id);logAct("ลบประเภทห้อง "+r.name);S.editRoom=null;S.formDirty=false;delete S.pendingPhoto.__room;toast("ลบประเภทห้องแล้ว");renderSite();renderAdmin(true)}catch(err){del.disabled=false;const m=err?.message||"ไม่สามารถลบได้";if($("#rErr")){$("#rErr").textContent="ลบไม่สำเร็จ: "+m;$("#rErr").hidden=false}toast("ลบไม่สำเร็จ: "+m)}}else{del.dataset.armed=1;del.textContent="กดอีกครั้งเพื่อยืนยันการลบ";del.className="btn btn-danger btn-sm"}};
+    let savingRoom=false;
     $("#roomForm").onsubmit=async e=>{e.preventDefault();
-      const id=r.id||($("#rNameEn").value.trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"room")+"-"+Date.now().toString(36).slice(-4);
-      const body={name:$("#rName").value.trim(),nameEn:$("#rNameEn").value.trim(),price:+$("#rPrice").value||0,maxGuests:+$("#rMax").value||1,size:+$("#rSize").value||0,units:+$("#rUnits").value||0,
-        beds:$("#rBeds").value.trim(),desc:$("#rDesc").value.trim(),features:$("#rFeat").value.split(",").map(s=>s.trim()).filter(Boolean),order:+$("#rOrder").value||0,active:$("#rActive").checked,
-        photo:S.pendingPhoto.__room!==undefined?S.pendingPhoto.__room:(r.photo||""),photos:$("#rGallery").value.split(",").map(x=>x.trim()).filter(x=>/^[a-f0-9]{32}$/.test(x)).slice(0,10)};
-      try{await db.doc("rooms/"+id).set(body);S.editRoom=null;delete S.pendingPhoto.__room;logAct(`บันทึกห้อง ${body.name} ราคา ${baht(body.price)} บาท${body.photo!==(r.photo||"")?" (เปลี่ยนรูป)":""}`);toast("บันทึกห้องพักแล้ว");renderAdmin(true)}catch(err){toast("บันทึกไม่สำเร็จ")}};
+      if(savingRoom)return;
+      const errEl=$("#rErr"), saveBtn=$("#rSaveBtn");
+      const showErr=msg=>{if(errEl){errEl.textContent=msg;errEl.hidden=false}toast(msg)};
+      if(errEl)errEl.hidden=true;
+      const name=$("#rName").value.trim(), nameEn=$("#rNameEn").value.trim();
+      if(!name){showErr("กรุณากรอกชื่อห้อง (ไทย)");$("#rName").focus();return}
+      const parseNum=(sel,min,label,defVal)=>{
+        const raw=$(sel).value.trim();
+        if(raw===""){if(defVal!==undefined)return defVal;throw new Error("กรุณากรอก"+label)}
+        const v=Number(raw);
+        if(!Number.isFinite(v)||v<min)throw new Error(`${label}ต้องเป็นตัวเลขตั้งแต่ ${min} ขึ้นไป`);
+        return Math.round(v);
+      };
+      let price,maxGuests,size,units,order;
+      try{
+        price=parseNum("#rPrice",0,"ราคาต่อคืน");
+        maxGuests=parseNum("#rMax",1,"จำนวนผู้เข้าพักสูงสุด",2);
+        size=parseNum("#rSize",0,"ขนาดห้อง",0);
+        units=parseNum("#rUnits",0,"จำนวนห้องประเภทนี้",0);
+        order=parseNum("#rOrder",0,"ลำดับการแสดง",0);
+      }catch(ve){showErr(ve.message);return}
+      const rawGallery=$("#rGallery").value.split(",").map(x=>x.trim()).filter(Boolean);
+      const invalidGal=rawGallery.filter(x=>!/^[a-f0-9]{32}$/.test(x));
+      if(invalidGal.length){showErr("รหัสรูปแกลเลอรีไม่ถูกต้อง: "+invalidGal[0]);return}
+      const photos=parseGalleryIds($("#rGallery").value);
+      const photo=S.pendingPhoto.__room!==undefined?S.pendingPhoto.__room:(r.photo||"");
+      const id=r.id||((nameEn.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"room")+"-"+Date.now().toString(36).slice(-4));
+      if(!/^[A-Za-z0-9_\-.~:@+]{1,200}$/.test(id)){showErr("รหัสประเภทห้องไม่ถูกต้อง");return}
+      if(!db){showErr("ยังไม่เชื่อมต่อฐานข้อมูล กรุณารีเฟรชหน้าเว็บ");return}
+      const body={
+        name, nameEn, price, maxGuests, size, units,
+        beds:$("#rBeds").value.trim(),
+        desc:$("#rDesc").value.trim(),
+        ...(r.descEn?{descEn:r.descEn}:{}),
+        features:$("#rFeat").value.split(",").map(s=>s.trim()).filter(Boolean),
+        order,
+        active:$("#rActive").checked,
+        photo,
+        photos,
+      };
+      savingRoom=true;
+      const origLabel=saveBtn.textContent;
+      saveBtn.disabled=true; saveBtn.textContent="กำลังบันทึก…";
+      try{
+        await db.doc("rooms/"+id).set(body);
+        if(Array.isArray(S.roomsDb)){
+          const idx=S.roomsDb.findIndex(x=>x.id===id);
+          if(idx>=0)S.roomsDb[idx]={id,...body}; else S.roomsDb.push({id,...body});
+        }else{
+          S.roomsDb=rooms().filter(x=>x.id!==id).concat([{id,...body}]);
+        }
+        S.editRoom=null; S.formDirty=false; delete S.pendingPhoto.__room;
+        toast("บันทึกสำเร็จ");
+        renderSite(); renderAdmin(true);
+        Promise.resolve(logAct(`บันทึกห้อง ${body.name} ราคา ${baht(body.price)} บาท${body.photo!==(r.photo||"")?" (เปลี่ยนรูป)":""}`)).catch(()=>{});
+      }catch(err){
+        console.error("saveRoom failed:",err);
+        const detail=err&&err.message?err.message:"ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาลองใหม่อีกครั้ง";
+        showErr("บันทึกไม่สำเร็จ: "+detail);
+      }finally{
+        savingRoom=false;
+        if(saveBtn&&document.body.contains(saveBtn)){saveBtn.disabled=false;saveBtn.textContent=origLabel}
+      }
+    };
     return;
   }
   P.innerHTML=`<div><h2>ห้องพักและราคา</h2>${live}</div>
@@ -1286,12 +1363,13 @@ function roomsTab(P,live){
   $("#seasonForm").oninput=()=>S.formDirty=true;
   $("#seasonForm").onsubmit=async e=>{e.preventDefault();const x={name:$("#sName").value.trim(),from:$("#sFrom").value,to:$("#sTo").value,pct:+$("#sPct").value||0};
     if(x.to<x.from){toast("วันสิ้นสุดต้องไม่ก่อนวันเริ่ม");return}
-    try{await db.doc("site/content").update({seasons:[...(C().seasons||[]),x].sort((a,b)=>a.from.localeCompare(b.from))});S.formDirty=false;logAct(`เพิ่มราคาช่วง ${x.name} ${x.pct>0?"+":""}${x.pct}%`);toast("เพิ่มช่วงราคาแล้ว");renderAdmin(true)}catch(err){toast("บันทึกไม่สำเร็จ")}};
-  P.querySelectorAll("[data-del-season]").forEach(b=>b.onclick=async()=>{const arr=(C().seasons||[]).filter((_,i)=>i!==+b.dataset.delSeason);try{await db.doc("site/content").update({seasons:arr});logAct("ลบช่วงราคาพิเศษ");toast("ลบแล้ว")}catch(err){toast("บันทึกไม่สำเร็จ")}});
+    try{await db.doc("site/content").update({seasons:[...(C().seasons||[]),x].sort((a,b)=>a.from.localeCompare(b.from))});S.formDirty=false;logAct(`เพิ่มราคาช่วง ${x.name} ${x.pct>0?"+":""}${x.pct}%`);toast("เพิ่มช่วงราคาแล้ว");renderAdmin(true)}catch(err){toast("บันทึกไม่สำเร็จ: "+(err?.message||""))}};
+  P.querySelectorAll("[data-del-season]").forEach(b=>b.onclick=async()=>{const arr=(C().seasons||[]).filter((_,i)=>i!==+b.dataset.delSeason);try{await db.doc("site/content").update({seasons:arr});logAct("ลบช่วงราคาพิเศษ");toast("ลบแล้ว")}catch(err){toast("ลบไม่สำเร็จ: "+(err?.message||""))}});
 }
 function keepRoomForm(){ // re-render the room form without losing typed values
   const ids=["rName","rNameEn","rPrice","rMax","rSize","rUnits","rBeds","rDesc","rFeat","rOrder","rGallery"],v={};ids.forEach(i=>v[i]=$("#"+i).value);const act=$("#rActive").checked;
   renderAdmin(true);ids.forEach(i=>{if($("#"+i))$("#"+i).value=v[i]});if($("#rActive"))$("#rActive").checked=act;
+  if($("#rGallery"))$("#rGallery").dispatchEvent(new Event("input"));
 }
 const CFIELDS=[["name","ชื่อโรงแรม (ไทย)"],["nameEn","ชื่อโรงแรม (อังกฤษ)"],["stars","ระดับดาว"],["roomCount","จำนวนห้องทั้งหมด"],["tagline","คำโปรยหน้าแรก","full"],["taglineEn","คำโปรยภาษาอังกฤษ","full"],["about","แนะนำโรงแรม","full","ta"],["aboutEn","แนะนำโรงแรมภาษาอังกฤษ","full","ta"],["address","ที่อยู่","full"],["phone","เบอร์โทร"],["line","LINE OA (เช่น @thepnakorn)"],["email","อีเมล"],["facebook","Facebook"],["mapUrl","ลิงก์ Google Maps","full"],["checkin","เวลาเช็คอิน"],["checkout","เวลาเช็คเอาท์"],["breakfast","อาหารเช้า","full"],["meetingEyebrow","ห้องประชุม: หัวข้อเล็ก"],["meetingPhone","เบอร์ฝ่ายจัดเลี้ยง"],["meetingTitle","ห้องประชุม: หัวข้อ (Enter เพื่อขึ้นบรรทัดใหม่)","full","ta"],["meeting","ห้องประชุม: คำอธิบาย","full","ta"],["meetingEn","คำอธิบายห้องประชุมภาษาอังกฤษ","full","ta"],["diningEyebrow","ห้องอาหาร: หัวข้อเล็ก","full"],["diningTitle","ห้องอาหาร: หัวข้อ (Enter เพื่อขึ้นบรรทัดใหม่)","full","ta"],["diningText","ห้องอาหาร: คำอธิบาย","full","ta"],["diningTextEn","คำอธิบายห้องอาหารภาษาอังกฤษ","full","ta"],["rating","คะแนนรีวิว"],["ratingCount","จำนวนรีวิว"],["ratingSource","แหล่งรีวิว"]];
 function contentTab(P,live){
