@@ -1,3 +1,4 @@
+import { conciergeAnswer } from "../lib/concierge.js";
 // =====================================================================
 //  Thepnakorn Hotel — API บน Cloudflare Pages Functions + D1 + KV
 //  ทุก request ที่ขึ้นต้นด้วย /api/ จะเข้ามาที่ handle() ในไฟล์นี้
@@ -79,7 +80,7 @@ const PUBLIC_READ = new Set(["site", "rooms", "offers", "payment", "availability
 function canRead(path, u) {
   const [top, id] = path.split("/");
   if (PUBLIC_READ.has(top)) return true;
-  if (top === "inbox") return isAdmin(u);
+  if (["inbox","inventory","events"].includes(top)) return isAdmin(u);
   if (top === "settings") return isOwner(u);
   if (top === "logs") return isOwner(u) || (isAdmin(u) && id === u.id);
   return false;
@@ -91,7 +92,7 @@ function canWrite(path, u, method) {
   if (top === "rooms" && method === "DELETE") return isOwner(u); // ลบประเภทห้อง: เจ้าของเท่านั้น
   if (top === "inbox") return false; // การจองแก้ผ่าน /api/bookings เท่านั้น เพื่อไม่ให้ข้อมูลทับกัน
   if (top === "availability") return isAdmin(u); // ระบบคำนวณเอง การเขียนจะถูกข้าม
-  return ["site", "rooms", "offers"].includes(top) && isAdmin(u);
+  return ["site", "rooms", "offers", "inventory", "events"].includes(top) && isAdmin(u);
 }
 
 // ---------- availability & pricing ----------
@@ -266,6 +267,20 @@ export async function handle({ request: req, env, waitUntil }) {
   try {
     const u = await currentUser(env, req);
 
+    // Optional AI assistant: only public hotel facts, no customer records.
+    if (p === "concierge" && m === "POST") {
+      if (!env.CONCIERGE_API_URL || !env.CONCIERGE_API_KEY || !env.CONCIERGE_MODEL) return bad("AI ยังไม่ได้เปิดใช้งาน กรุณาอ่านข้อมูลโรงแรมด้านล่าง", 503);
+      const b = await readJson(req, 3000), question = str(b.question, 500);
+      if (!question || b.consent !== true) return bad("กรุณาพิมพ์คำถามและยืนยันการส่งข้อมูลไปยังบริการ AI");
+      if (/@|\b\d{7,}\b/.test(question)) return bad("กรุณาไม่ส่งเบอร์โทร อีเมล รหัสจอง หรือข้อมูลส่วนบุคคล");
+      if (!(await hit(env,"concierge:"+(req.headers.get("cf-connecting-ip")||"local"),8,60))) return bad("ใช้ผู้ช่วยครบจำนวนครั้งแล้ว กรุณาลองใหม่ภายหลัง",429);
+      if (!(await hit(env,"concierge:global",100,60))) return bad("ผู้ช่วยมีการใช้งานสูง กรุณาลองใหม่ภายหลัง",429);
+      const content=(await getDoc(env,"site/content"))||{};
+      const {results}=await env.DB.prepare("SELECT data FROM docs WHERE parent='rooms'").all();
+      const rooms=results.map(r=>JSON.parse(r.data));
+      try {const answer=await conciergeAnswer({question,content,rooms,endpoint:env.CONCIERGE_API_URL,key:env.CONCIERGE_API_KEY,model:env.CONCIERGE_MODEL});return J({answer});} catch {return bad("ผู้ช่วย AI ยังไม่พร้อม กรุณาติดต่อโรงแรม",503);}
+    }
+
     // ----- auth -----
     if (p === "me" && m === "GET") return J({ user: u, setupNeeded: !(await env.DB.prepare("SELECT 1 FROM users LIMIT 1").first()) });
     if (p === "login" && m === "POST") {
@@ -392,6 +407,16 @@ export async function handle({ request: req, env, waitUntil }) {
 
     // ----- bookings -----
     if (p === "bookings" && m === "POST") return createBooking(req, env, u, bg);
+    if (p === "bookings/lookup" && m === "POST") {
+      const b = await readJson(req, 2000);
+      const id = String(b.id || ""), key = String(b.key || "");
+      if (!/^TPN-[A-Z0-9]+$/.test(id) || !/^[a-f0-9]{32}$/.test(key)) return bad("ไม่พบการจองหรือรหัสไม่ถูกต้อง", 404);
+      if (!(await hit(env, "lookup:" + (req.headers.get("cf-connecting-ip") || "local"), 20, 15))) return bad("ลองใหม่ใน 15 นาที", 429);
+      const row = await findItem(env,id), item = row ? JSON.parse(row.value) : null;
+      const hash = await sha256(key);
+      if (!item || item.type !== "booking" || !item.accessHash || !safeEq(hash,item.accessHash)) return bad("ไม่พบการจองหรือรหัสไม่ถูกต้อง",404);
+      return J({id:item.id,status:item.status,roomName:item.roomName,checkin:item.checkin,checkout:item.checkout,nights:item.nights,qty:item.qty,total:item.total,depositStatus:item.deposit?.status || null});
+    }
     const bm = p.match(/^bookings\/(TPN-[A-Z0-9]+)(\/payment)?$/);
     if (bm && bm[2] && m === "GET") {
       const pay = await env.DB.prepare("SELECT * FROM payments WHERE booking_id=? ORDER BY created_at DESC").bind(bm[1]).first();
@@ -452,7 +477,7 @@ async function createBooking(req, env, u, bg) {
   if (!name || (!staff && phone.replace(/\D/g, "").length < 6)) return bad("กรุณาใส่ชื่อและเบอร์โทรให้ถูกต้อง");
   const content = { ...((await getDoc(env, "site/content")) || {}) };
   const base = { id: "TPN-" + rand(4).toUpperCase(), source: staff ? "staff" : "web", name, phone, email: str(b.email, 120), note: str(b.note, 1000), createdAt: nowIso() };
-  let item, payment = null;
+  let item, payment = null, accessKey = null;
 
   if (b.type === "inquiry") {
     item = { ...base, type: "inquiry", kind: str(b.kind, 60) || "ห้องประชุม", checkin: isDate(b.checkin) ? b.checkin : "", guests: Math.max(0, Math.min(10000, +b.guests || 0)), status: "new", total: 0 };
@@ -466,6 +491,7 @@ async function createBooking(req, env, u, bg) {
     if (!staff && ci < bkkToday()) return bad("วันเช็คอินต้องไม่ใช่วันที่ผ่านมาแล้ว");
     const qty = Math.max(1, Math.min(20, Math.round(+b.qty || 1)));
     const guests = Math.max(1, Math.min(200, Math.round(+b.guests || 1)));
+    if (!staff && guests > qty * Math.max(1, +room.maxGuests || 2)) return bad("จำนวนผู้เข้าพักเกินความจุห้อง");
     if (room.units > 0) {
       const map = bookedMap(await allInboxItems(env));
       let mx = 0;
@@ -501,6 +527,8 @@ async function createBooking(req, env, u, bg) {
     } else if (!staff && dep > 0) item.deposit = { amount: dep, status: "unpaid" };
   }
 
+  if (!staff && item.type === "booking") { accessKey = rand(16); item.accessHash = await sha256(accessKey); }
+
   // เพิ่มรายการแบบ atomic (ไม่ทับรายการที่เข้ามาพร้อมกัน)
   const path = (staff ? "inbox/staff-" : "inbox/web-") + bkkMonth();
   const json = JSON.stringify(item), t = nowIso();
@@ -509,7 +537,8 @@ async function createBooking(req, env, u, bg) {
   ).bind(path, json, t, json, t).run();
 
   bg(notify(env, bookingText(item, content.name), { event: item.type === "inquiry" ? "inquiry.created" : "booking.created", hotel: content.nameEn || "Thepnakorn Hotel", data: item }));
-  return J({ ok: true, item, payment });
+  const { accessHash, ...publicItem } = item;
+  return J({ ok: true, item: publicItem, payment, accessKey });
 }
 
 // ---------- webhooks ----------

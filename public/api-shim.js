@@ -104,6 +104,7 @@
     setup: (b) => api("POST", "/api/setup", b),
     changePassword: (current, password) => api("POST", "/api/me/password", { current, password }),
     book: (item) => api("POST", "/api/bookings", item),
+    lookupBooking: (id,key) => api("POST", "/api/bookings/lookup", {id,key}),
     setStatus: (id, status) => api("PATCH", "/api/bookings/" + enc(id), { status }).then((r) => { refreshAll(); return r; }),
     paymentStatus: (id) => api("GET", "/api/bookings/" + enc(id) + "/payment").then((r) => r.status),
     integrationStatus: () => api("GET", "/api/integrations/status"),

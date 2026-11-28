@@ -1,0 +1,5 @@
+local-preview.mjs
+.env.local
+.dev.vars
+deploy-log.txt
+RESULT.txt

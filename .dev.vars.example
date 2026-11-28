@@ -3,3 +3,8 @@ SETUP_TOKEN=เปลี่ยนเป็นรหัสลับยาวๆ
 LINE_CHANNEL_ACCESS_TOKEN=
 LINE_CHANNEL_SECRET=
 OMISE_SECRET_KEY=
+
+# Optional AI concierge (server-side credentials; do not commit actual keys)
+# CONCIERGE_API_URL=https://your-provider.example/v1/chat/completions
+# CONCIERGE_API_KEY=
+# CONCIERGE_MODEL=

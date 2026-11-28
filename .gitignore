@@ -4,3 +4,8 @@ node_modules
 .setup-token
 .secrets.json
 deploy-log.txt
+
+.vercel
+.env*
+
+local-preview.mjs
