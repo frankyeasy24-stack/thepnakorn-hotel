@@ -395,6 +395,7 @@ function allItems(){return S.inboxDocs.flatMap(d=>(d.items||[]).map(i=>({...i,_d
 function chip(s){const x=STATUS[s]||STATUS.new;return `<span class="chip ${x[1]}">${x[0]}</span>`}
 function showView(){
   const adm=location.hash==="#admin";
+  if(adm&&SERVER){location.href="/admin";return}
   $("#admin").classList.toggle("dark-admin",localStorage.getItem("tpn_admin_dark")==="1");
   $("#bookbar").hidden=true;
   $("#site").hidden=adm;$("#admin").hidden=!adm;$("#nav").hidden=adm;
@@ -1038,7 +1039,7 @@ document.addEventListener("click",e=>{
 document.addEventListener("change",e=>{const s=e.target.closest("[data-status]");if(s){const [d,i]=s.dataset.status.split("|");setStatus(d,i,s.value)}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){const wasOpen=!$("#bkModal").hidden||!$("#inqModal").hidden;$("#bkModal").hidden=true;$("#inqModal").hidden=true;if(wasOpen){syncBodyLock();bookingReturnFocus?.focus();bookingReturnFocus=null}}});
 $("#bookTop").onclick=()=>openBooking("");
-$("#adminBtn").onclick=()=>{location.hash=location.hash==="#admin"?"top":"admin"};
+$("#adminBtn").onclick=()=>{if(SERVER){location.href="/admin";return}location.hash=location.hash==="#admin"?"top":"admin"};
 window.addEventListener("hashchange",showView);
 ["bRoom","bIn","bOut","bQty"].forEach(i=>$("#"+i).addEventListener("input",updateSum));
 $("#bkForm").onsubmit=submitBooking;

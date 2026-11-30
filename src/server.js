@@ -8,7 +8,7 @@ const SESSION_DAYS = 14;
 const MAX_UPLOAD = 10 * 1024 * 1024; // 10 MB ต่อรูป
 const SEG = /^[A-Za-z0-9_\-.~:@+]{1,200}$/;
 const HOLD = ["new", "waiting", "confirmed", "checkedin"];
-const STATUS_TH = { new: "ใหม่", waiting: "รอชำระมัดจำ", confirmed: "ยืนยันแล้ว", checkedin: "เช็คอินแล้ว", cancelled: "ยกเลิก" };
+const STATUS_TH = { new: "ใหม่", waiting: "รอชำระมัดจำ", confirmed: "ยืนยันแล้ว", checkedin: "เช็คอินแล้ว", checkedout: "เช็คเอาท์แล้ว", cancelled: "ยกเลิก" };
 
 // ---------- small helpers ----------
 const J = (data, status = 200, headers = {}) =>
@@ -450,8 +450,9 @@ export async function handle({ request: req, env, waitUntil }) {
       if (!isOwner(u)) return bad("เฉพาะเจ้าของ", 403);
       const rt = (await getDoc(env, "settings/line_runtime")) || {};
       return J({
-        line: { token: !!env.LINE_CHANNEL_ACCESS_TOKEN, secret: !!env.LINE_CHANNEL_SECRET, groupId: rt.groupId || null, groupSeenAt: rt.at || null },
+        line: { token: !!env.LINE_CHANNEL_ACCESS_TOKEN, secret: !!env.LINE_CHANNEL_SECRET, liffId: env.LINE_LIFF_ID || "", loginChannelId: env.LINE_LOGIN_CHANNEL_ID || "", groupId: rt.groupId || null, groupSeenAt: rt.at || null },
         omise: { secret: !!env.OMISE_SECRET_KEY, mode: env.OMISE_SECRET_KEY ? (env.OMISE_SECRET_KEY.startsWith("skey_test") ? "test" : "live") : null },
+        database: { connected: !!env.DB, provider: "Cloudflare D1" },
         webhookUrls: { line: url.origin + "/api/line/webhook", omise: url.origin + "/api/omise/webhook" },
       });
     }
