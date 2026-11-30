@@ -1164,3 +1164,43 @@ document.addEventListener("touchend",e=>{const t=e.changedTouches?.[0];if(!t||!t
   }
   renderAdmin();
 })();
+
+/* ---------- Concept A: Marriott Contemporary UI Controller ---------- */
+(()=>{
+  const nav=$("#nav"), mobBtn=$("#navMobBtn");
+  if(mobBtn&&nav){
+    mobBtn.onclick=()=>{ nav.classList.toggle("mob-open"); };
+    nav.querySelectorAll("a").forEach(a=>a.addEventListener("click",()=>nav.classList.remove("mob-open")));
+  }
+  const fab=$("#conciergeFab"), panel=$("#conciergePanel"), closeC=$("#conciergeClose");
+  if(fab&&panel){
+    const toggleC=open=>{ panel.hidden=!open; fab.setAttribute("aria-expanded", String(open)); if(open) $("#conciergeQuestion")?.focus(); };
+    fab.onclick=()=>toggleC(panel.hidden);
+    if(closeC) closeC.onclick=()=>toggleC(false);
+    document.querySelectorAll("[data-cq]").forEach(b=>b.onclick=()=>{ const q=$("#conciergeQuestion"); if(q){ q.value=b.dataset.cq; q.focus(); } });
+  }
+  const fbar=$("#roomFilterBar"), grid=$("#roomGrid");
+  let activeFilter="all";
+  const applyRoomFilter=()=>{
+    if(!grid)return;
+    grid.querySelectorAll("[data-room-card],[data-swipe-room],.lux-card,.room-card").forEach(card=>{
+      const id=card.dataset.roomCard||card.dataset.swipeRoom||card.querySelector("[data-detail-room]")?.dataset.detailRoom||"";
+      card.style.display=(activeFilter==="all"||id===activeFilter)?"":"none";
+    });
+  };
+  const buildFilterBar=()=>{
+    if(!fbar||typeof rooms!=="function")return;
+    const list=rooms().filter(r=>r.active!==false);
+    if(list.length<2){ fbar.innerHTML=""; return; }
+    fbar.innerHTML=`<button type="button" class="rf-pill ${activeFilter==="all"?"active":""}" data-rf="all">${tx("ห้องพักทั้งหมด","All Rooms")}</button>`
+      +list.map(r=>`<button type="button" class="rf-pill ${activeFilter===r.id?"active":""}" data-rf="${esc(r.id)}">${esc(LANG==="en"&&r.nameEn?r.nameEn:r.name)}</button>`).join("");
+    fbar.querySelectorAll("[data-rf]").forEach(b=>b.onclick=()=>{ activeFilter=b.dataset.rf; buildFilterBar(); applyRoomFilter(); });
+    applyRoomFilter();
+  };
+  if(grid){
+    new MutationObserver(()=>{ buildFilterBar(); }).observe(grid, {childList:true});
+    buildFilterBar();
+    setTimeout(buildFilterBar, 500);
+  }
+  const sl=$("#staffLink"); if(sl){ sl.hidden=false; sl.href="/admin"; }
+})();
