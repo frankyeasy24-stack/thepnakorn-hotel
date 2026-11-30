@@ -866,7 +866,7 @@ export function renderAccount(el) {
     e.preventDefault();
     if ($("#pwNew").value !== $("#pwNew2").value) { toast(t("รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน", "Passwords do not match"), "err"); return; }
     try {
-      await api("me/password", { method: "POST", body: { oldPassword: $("#pwOld").value, newPassword: $("#pwNew").value } });
+      await api("me/password", { method: "POST", body: { current: $("#pwOld").value, password: $("#pwNew").value } });
       toast(t("เปลี่ยนรหัสผ่านเรียบร้อยแล้ว", "Password updated"));
       $("#pwChForm").reset();
     } catch (err) { toast(err.message, "err"); }

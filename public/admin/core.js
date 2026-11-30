@@ -107,13 +107,13 @@ export async function api(path, opts = {}) {
 }
 
 export const dbApi = {
-  getDoc: (path) => api(`doc?p=${encodeURIComponent(path)}`).then((r) => (r.exists ? r.data : null)),
-  setDoc: (path, data) => api(`doc?p=${encodeURIComponent(path)}`, { method: "PUT", body: data }),
-  patchDoc: (path, data) => api(`doc?p=${encodeURIComponent(path)}`, { method: "PATCH", body: data }),
-  delDoc: (path) => api(`doc?p=${encodeURIComponent(path)}`, { method: "DELETE" }),
-  getCol: (c) => api(`col?c=${encodeURIComponent(c)}`).then((r) => r.docs || []),
+  getDoc: (path) => api(`doc?path=${encodeURIComponent(path)}`).then((r) => (r.exists ? r.data : null)),
+  setDoc: (path, data) => api(`doc?path=${encodeURIComponent(path)}`, { method: "PUT", body: data }),
+  patchDoc: (path, data) => api(`doc?path=${encodeURIComponent(path)}`, { method: "PATCH", body: data }),
+  delDoc: (path) => api(`doc?path=${encodeURIComponent(path)}`, { method: "DELETE" }),
+  getCol: (c) => api(`col?path=${encodeURIComponent(c)}`).then((r) => r.docs || []),
   uploadAsset: (file) =>
-    api(`assets?name=${encodeURIComponent(file.name || "photo.jpg")}`, {
+    api("assets", {
       method: "POST",
       headers: { "Content-Type": file.type || "image/jpeg" },
       body: file,
